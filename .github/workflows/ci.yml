@@ -1,0 +1,40 @@
+name: Ride Matching Simulation CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  simulation-smoke-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Compile Python
+        run: python -m compileall -q src
+      - name: Run burst simulation
+        run: python src/simulate_matching.py --requests 1000 --drivers 350 --seed 7 --radius-km 4 --output outputs
+      - name: Verify simulation invariants
+        run: |
+          python - <<'PY'
+          import pandas as pd
+          d = pd.read_csv("outputs/request_matches.csv")
+          assert len(d) == 1000, f"Expected 1000 requests, got {len(d)}"
+          assert d["request_id"].nunique() == 1000, "Duplicate request IDs"
+          matched = d[d["matched"] == True]
+          assert matched["driver_id"].is_unique, "A driver was assigned more than once"
+          assert (matched["pickup_distance_km"] <= 4.0).all(), "A match exceeded the configured radius"
+          print(f"Passed: {len(d)} requests; {len(matched)} matched in this synthetic run.")
+          PY
+          test -s outputs/summary.csv
