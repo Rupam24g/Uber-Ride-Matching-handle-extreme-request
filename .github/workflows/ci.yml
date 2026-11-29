@@ -38,3 +38,10 @@ jobs:
           print(f"Passed: {len(d)} requests; {len(matched)} matched in this synthetic run.")
           PY
           test -s outputs/summary.csv
+      - name: Upload simulation outputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: uber-matching-results
+          path: outputs/
+          if-no-files-found: error
+          retention-days: 30
